@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Garden PRO</title>
+
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+<style>
+
+body{
+font-family:Arial;
+background:#1e1e1e;
+color:white;
+text-align:center;
+margin:0;
+}
+
+h1{
+margin-top:20px;
+}
+
+.grid{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+gap:15px;
+padding:15px;
+}
+
+.card{
+background:#2c2c2c;
+padding:20px;
+border-radius:10px;
+}
+
+.value{
+font-size:28px;
+font-weight:bold;
+}
+
+button{
+padding:12px;
+margin:5px;
+font-size:16px;
+border:none;
+border-radius:8px;
+cursor:pointer;
+}
+
+.on{background:#4CAF50;color:white}
+.off{background:#f44336;color:white}
+.auto{background:#2196F3;color:white}
+
+input{
+padding:10px;
+font-size:16px;
+width:80px;
+}
+
+.status{
+font-size:24px;
+font-weight:bold;
+}
+
+.good{color:#4CAF50}
+.bad{color:#ff5252}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>🌱 Smart Garden</h1>
+
+<div class="grid">
+
+<div class="card">
+<h3>Trạng thái</h3>
+<div id="status" class="status">--</div>
+</div>
+
+<div class="card">
+<h3>Thời gian ESP</h3>
+<div id="time" class="value">--</div>
+</div>
+
+<div class="card">
+<h3>Mode</h3>
+<div id="mode" class="value">--</div>
+
+<button class="auto" onclick="setAuto()">AUTO</button>
+<button class="auto" onclick="setManual()">MANUAL</button>
+</div>
+
+<div class="card">
+<h3>WiFi</h3>
+<div id="wifi" class="value">--</div>
+</div>
+
+<div class="card">
+<h3>Độ ẩm đất</h3>
+<div id="soil" class="value">-- %</div>
+</div>
+
+<div class="card">
+<h3>Ngưỡng độ ẩm</h3>
+
+<div id="soilSetShow" class="value">-- %</div>
+
+<input id="soilSet" type="number">
+<button onclick="setSoil()">SET</button>
+
+</div>
+
+<div class="card">
+<h3>Thời gian tưới</h3>
+
+<div id="timeSetShow" class="value">-- s</div>
+
+<input id="timeSet" type="number">
+<button onclick="setTime()">SET</button>
+
+</div>
+
+<div class="card">
+<h3>Bơm</h3>
+
+<div id="pump" class="value">OFF</div>
+
+<button class="on" onclick="pumpOn()">BẬT</button>
+<button class="off" onclick="pumpOff()">TẮT</button>
+
+</div>
+
+<div class="card">
+<h3>Trời mưa</h3>
+<div id="rain" class="value">--</div>
+</div>
+
+<div class="card">
+<h3>Pin</h3>
+<div id="battery" class="value">-- V</div>
+</div>
+
+</div>
+
+<script>
+
+/* MQTT */
+
+const client = mqtt.connect('wss://broker.hivemq.com:8884/mqtt')
+
+client.on('connect',function(){
+
+console.log("MQTT connected")
+
+client.subscribe("garden/status")
+
+})
+
+client.on('reconnect',function(){
+
+console.log("MQTT reconnecting")
+
+})
+
+client.on('message',function(topic,message){
+
+let data = JSON.parse(message.toString())
+
+/* DATA */
+
+document.getElementById("soil").innerHTML=data.soil+" %"
+
+document.getElementById("soilSetShow").innerHTML=data.soilSet+" %"
+
+document.getElementById("timeSetShow").innerHTML=data.duration+" s"
+
+document.getElementById("pump").innerHTML=data.pump?"ON":"OFF"
+
+document.getElementById("battery").innerHTML=data.bat.toFixed(2)+" V"
+
+document.getElementById("rain").innerHTML=data.rain?"YES":"NO"
+
+document.getElementById("mode").innerHTML=data.mode
+
+document.getElementById("time").innerHTML=data.time
+
+document.getElementById("wifi").innerHTML="MQTT OK"
+
+/* SYSTEM STATUS */
+
+let status="IDLE"
+
+if(data.rain)
+status="RAIN LOCK"
+
+else if(data.pump && data.mode=="AUTO")
+status="AUTO RUNNING"
+
+else if(data.pump && data.mode=="MANUAL")
+status="MANUAL RUNNING"
+
+document.getElementById("status").innerHTML=status
+
+})
+
+/* COMMAND */
+
+function pumpOn(){
+
+client.publish("garden/cmd","MANUAL_ON")
+
+}
+
+function pumpOff(){
+
+client.publish("garden/cmd","MANUAL_OFF")
+
+}
+
+function setAuto(){
+
+client.publish("garden/cmd","AUTO")
+
+}
+
+function setManual(){
+
+client.publish("garden/cmd","MANUAL_ON")
+
+}
+
+function setSoil(){
+
+let v=document.getElementById("soilSet").value
+
+client.publish("garden/cmd","SET_SOIL:"+v)
+
+}
+
+function setTime(){
+
+let v=document.getElementById("timeSet").value
+
+client.publish("garden/cmd","SET_TIME:"+v)
+
+}
+
+</script>
+
+</body>
+</html>
